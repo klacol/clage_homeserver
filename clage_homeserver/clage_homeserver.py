@@ -114,10 +114,12 @@ class ClageHomeServerMapper:
     def mapApiSetupResponse(self, setup):
 
         devices = setup.get('devices')
-        if not devices:
+        if not devices or len(devices) < NUMBER_OF_CONNECTED_HEATERS:
             return {}
         heater = devices[NUMBER_OF_CONNECTED_HEATERS-1]
         heater_setup = heater.get('setup')
+        if not heater_setup:
+            return {}
 
         heater_setup_swVersion = heater_setup.get('swVersion')                                    # String, z.B. 1.4.1,	Version der Gerätesoftware
         heater_setup_serialDevice = heater_setup.get('serialDevice')                              # String, Seriennummer des Gerätes
@@ -159,15 +161,22 @@ class ClageHomeServerMapper:
 
     def mapApiLogsResponse(self, logs):
 
-        heater = logs.get('devices')[NUMBER_OF_CONNECTED_HEATERS-1]
+        devices = logs.get('devices')
+        if not devices or len(devices) < NUMBER_OF_CONNECTED_HEATERS:
+            return {}
+        heater = devices[NUMBER_OF_CONNECTED_HEATERS-1]
         heater_logs = heater.get('logs')
+        if isinstance(heater_logs, list):
+            heater_logs = heater_logs[0] if heater_logs else None
+        if not heater_logs:
+            return {}
         
-        heater_setup_id = float(heater_logs.get('id)'))                        # id	uint32_t		1	eindeutiger Datensatzindex
+        heater_setup_id = float(heater_logs.get('id'))                         # id	uint32_t		1	eindeutiger Datensatzindex
         posixTimestamp = int(heater_logs.get('time', 0))                       # see https://www.epochconverter.com/
         heater_setup_time = str(datetime.fromtimestamp(posixTimestamp, tz=timezone.utc))  # time	uint64_t	Unixtime	1355266800	Endzeit der Zapfung in UTC
         heater_setup_length = float(heater_logs.get('length'))                 # length	uint32_t	s	10 s	Dauer des Zapfvorgangs in s
         heater_setup_power = float(heater_logs.get('power'))/1000              # power	uint32_t	1/1 Wh	6 Wh	Energiebedarf in kWh
-        heater_setup_water = float(heater_logs.get('water'))                   # water	uint32_t	1/100 l	0,42 l	genutzte Wassermenge in Liter
+        heater_setup_water = float(heater_logs.get('water'))/100               # water	uint32_t	1/100 l	0,42 l	genutzte Wassermenge in Liter
         heater_setup_cid = float(heater_logs.get('cid'))                       # cid	int32_t		2	"kundenspez. ID, die beim Zapfvorgang gesetzt war (über „PUT /devices/setpoint/{id}“)"
 
         return ({
@@ -421,8 +430,8 @@ class ClageHomeServer:
                 posixTimestamp = int(log['time'])                            # see https://www.epochconverter.com/
                 heater_setup_time = str(datetime.fromtimestamp(posixTimestamp, tz=timezone.utc))  # time	uint64_t	Unixtime	1355266800	End time of tapping in UTC
                 heater_setup_length = int(log.get('length'))                 # length	uint32_t	s	10 s	Duration of the tapping process in s
-                heater_setup_energy = round(int(log.get('power'))/1000,1)    # power	uint32_t	1/1 Wh	6 Wh	Energy demand in kWh, it is energy(kWh) not power (kW)
-                heater_setup_water = round(int(log.get('water'))/100,0)      # water	uint32_t	1/100 l	0,42 l	Amount of water used in liters
+                heater_setup_energy = int(log.get('power'))/1000             # power	uint32_t	1/1 Wh	6 Wh	Energy demand in kWh, it is energy(kWh) not power (kW)
+                heater_setup_water = int(log.get('water'))/100               # water	uint32_t	1/100 l	0,42 l	Amount of water used in liters
                 heater_setup_cid = int(log.get('cid'))                       # cid	int32_t		2	"customer specific ID, which was set during the tapping process (über „PUT /devices/setpoint/{id}“)"
                 number_of_watertaps += 1   
                 usage_time += heater_setup_length                 
@@ -432,8 +441,8 @@ class ClageHomeServer:
             return ({
             'number_of_watertaps': number_of_watertaps,                      # Number of taps
             'usage_time': round(usage_time/60,0),                            # Total usage time in minutes
-            'consumption_energy': round(consumption_energy,0),               # Total energy in kWh
-            'consumption_water': round(consumption_water,0),                 # Total water volume in liters
+            'consumption_energy': round(consumption_energy,2),               # Total energy in kWh
+            'consumption_water': round(consumption_water,1),                 # Total water volume in liters
             })
         except (requests.exceptions.ConnectTimeout, requests.exceptions.ConnectionError):
             return {}
