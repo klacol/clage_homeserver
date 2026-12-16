@@ -1,6 +1,5 @@
 # Todo – clage_homeserver
 
-- Setup mapping: `loadShedding`, `flowMax`, `powerMax`
 - Tests: mapper (`powerActual`, `powerMax`, `flowMax`, `tLimit`, error codes, setup, logs)
 - Tests: client (constructor, HTTP/JSON errors, consumption, setters)
 - Version bump 0.1.18

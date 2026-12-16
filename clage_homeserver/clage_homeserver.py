@@ -122,13 +122,17 @@ class ClageHomeServerMapper:
         heater_setup_swVersion = heater_setup.get('swVersion')                                    # String, z.B. 1.4.1,	Version der Gerätesoftware
         heater_setup_serialDevice = heater_setup.get('serialDevice')                              # String, Seriennummer des Gerätes
         heater_setup_serialPowerUnit = heater_setup.get('serialPowerUnit')                        # String, Seriennummer des Leistungsteils
-        heater_setup_flowMax = float(heater_setup.get('flowMax'))/10                              # uint8_t, 1/10, l/min => m³/h", 254, "Durchflussmengenbegrenzung 0/255=aus, 253=ECO,254=AUTO"
-        heater_setup_loadShedding = float(heater_setup.get('loadShedding')),                      # uint8_t, 0, Lastabwurf; 0=aus
+        heater_setup_flowMax_float = float(heater_setup.get('flowMax'))
+        heater_setup_flowMax = ClageHomeServer.FLOWMAX.get(int(heater_setup_flowMax_float))        # uint8_t, "Durchflussmengenbegrenzung 0/255=aus, 253=ECO,254=AUTO"
+        if heater_setup_flowMax is None:
+            heater_setup_flowMax = heater_setup_flowMax_float/10                                  # uint8_t, 1/10, l/min
+        heater_setup_loadShedding = float(heater_setup.get('loadShedding'))                       # uint8_t, 0, Lastabwurf; 0=aus
         heater_setup_scaldProtection = round(float(heater_setup.get('scaldProtection'))/10,1)     # uint16_t, 1/10, °C, 420, Verbrühschutztemperatur; 0=aus; entspr. tLimit
         heater_setup_sound = heater_setup.get('sound')                                            # uint8_t, 0, Signalton; 0=aus
         heater_setup_fcpAddr = heater_setup.get('fcpAddr')                                        # uint8_t, dez.	80,	Adresse
         heater_setup_powerCosts = float(heater_setup.get('powerCosts'))                           # uint8_t, 25, Kosten pro kWh (Cent)
-        heater_setup_powerMax = float(heater_setup.get('powerMax'))                               # uint8_t, 140, Höchstwert der Leistungsaufnahme
+        heater_setup_powerMax_watts = ClageHomeServer.POWERMAX_DSX.get(int(heater_setup.get('powerMax')))  # uint8_t, 140 => 21 kW
+        heater_setup_powerMax = float(heater_setup_powerMax_watts)/1000 if heater_setup_powerMax_watts is not None else None
         heater_setup_calValue = float(heater_setup.get('calValue'))                               # Integer, 2800, interner Kontrollwert
         heater_setup_timerPowerOn = float(heater_setup.get('timerPowerOn'))/60                    # uint32_t, s=>min, 300,	Heizdauer
         heater_setup_timerLifetime = round(float(heater_setup.get('timerLifetime'))/60/60,0)      # uint32_t,	s=>h,	172800,	Gesamtbetriebsdauer

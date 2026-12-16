@@ -4,8 +4,7 @@ The library converts responses from the CLAGE Home Server API into a flat
 dictionary with stable keys. This document describes the meaning, units and
 conversions of those values.
 
-Some mapping items in [TODO.md](TODO.md) are still open. The tables describe
-the intended mapping.
+The tables describe the mapping returned by the library.
 
 ## Status request
 
