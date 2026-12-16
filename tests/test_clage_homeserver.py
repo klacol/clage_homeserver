@@ -59,6 +59,7 @@ SAMPLE_REQUEST_STATUS_RESPONSE = {
     "heater_rssi": 0,
     "heater_lqi": 0,
     "heater_status_setpoint": 60.0,
+    "heater_status_tLimit": 0.0,
     "heater_status_tIn": 22.9,
     "heater_status_tOut": 18.8,
     "heater_status_tP1": 0.0,

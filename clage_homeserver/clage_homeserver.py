@@ -42,6 +42,7 @@ class ClageHomeServerMapper:
 
         heater_status = heater.get('status')
         heater_status_setpoint = float(heater_status.get('setpoint'))/10          # 600 => 60 °C
+        heater_status_tLimit = float(heater_status.get('tLimit'))/10              # 550 => 55 °C, 0 = aus
         heater_status_tIn = float(heater_status.get('tIn'))/10                    # 274 => 27.4 °C
         heater_status_tOut = float(heater_status.get('tOut'))/10                  # 244 => 24.4 °C
         heater_status_tP1 = float(heater_status.get('tP1'))/10                    # 0 Temperaturspeicher 1
@@ -90,6 +91,7 @@ class ClageHomeServerMapper:
             'heater_rssi': heater_rssi,
             'heater_lqi': heater_lqi,
             'heater_status_setpoint': heater_status_setpoint,
+            'heater_status_tLimit': heater_status_tLimit,
             'heater_status_tIn': heater_status_tIn,
             'heater_status_tOut': heater_status_tOut,
             'heater_status_tP1': heater_status_tP1,
