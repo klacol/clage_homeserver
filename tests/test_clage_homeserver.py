@@ -70,7 +70,7 @@ SAMPLE_REQUEST_STATUS_RESPONSE = {
     "heater_status_valvePos": 34,
     "heater_status_valveFlags": 0,
     "heater_status_power": 0.0,
-    "heater_status_powerMax": 140.0,
+    "heater_status_powerMax": 21.0,
     "heater_status_power100": 0.0,
     "heater_status_fillingLeft": 0,
     "heater_status_flags": 1,

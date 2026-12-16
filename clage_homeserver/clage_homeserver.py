@@ -58,13 +58,18 @@ class ClageHomeServerMapper:
               
         heater_status_valvePos = int(heater_status.get('valvePos'))                # Stellung des Motorventils: 71 = 71 % offen
         heater_status_valveFlags = int(heater_status.get('valveFlags'))            # 0
-        heater_status_powerMax = float(heater_status.get('powerMax')) 
-        device_power = float(ClageHomeServer.POWERMAX_DSX.get(heater_status_powerMax))    # Geräteleistung in Watt, 140 => 21 kW, siehe Kapitel 4.9 in der API-Dokumentation
-        if (heater_status_powerMax != 0):
-           power_factor = float(device_power) / float(heater_status_powerMax)                       # Powerfaktor, siehe Kapitel 4.9 in der API-Dokumentation
+        heater_status_powerMax_code = float(heater_status.get('powerMax'))
+        device_power = ClageHomeServer.POWERMAX_DSX.get(int(heater_status_powerMax_code))    # Geräteleistung in Watt, 140 => 21 kW, siehe Kapitel 4.9 in der API-Dokumentation
+        if (heater_status_powerMax_code != 0 and device_power is not None):
+           power_factor = float(device_power) / heater_status_powerMax_code                       # Powerfaktor, siehe Kapitel 4.9 in der API-Dokumentation
         else: 
             power_factor = 0
-        heater_status_power = float(heater_status.get('power'))*power_factor/1000  # Aktuelle Leistungsaufnahme in kW, siehe Kapitel 4.9 in der API-Dokumentation
+        heater_status_powerMax = float(device_power)/1000 if device_power is not None else None
+        heater_status_power_actual = heater_status.get('powerActual')
+        if heater_status_power_actual is not None:
+            heater_status_power = float(heater_status_power_actual)/10            # Aktuelle Leistungsaufnahme in kW
+        else:
+            heater_status_power = float(heater_status.get('power'))*power_factor/1000  # Aktuelle Leistungsaufnahme in kW, siehe Kapitel 4.9 in der API-Dokumentation
         heater_status_power100 = float(heater_status.get('power100'))              # unbekannt
         heater_status_fillingLeft = int(heater_status.get('fillingLeft'))          # 0
         heater_status_flags = int(heater_status.get('flags'))                      # 1
