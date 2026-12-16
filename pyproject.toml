@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "clage_homeserver"
-version = "0.1.17"
+version = "0.1.18"
 description = "A Python API for accessing and managing an electrical CLAGE continuous waterheater (e.g. DSX Touch) via the CLAGE Homeserver REST API"
 readme = "README.md"
 license = "MIT"
@@ -20,8 +20,18 @@ dependencies = [
     "requests",
 ]
 
+[project.optional-dependencies]
+test = [
+    "flake8",
+    "pytest>=8",
+    "pytest-cov",
+]
+
 [project.urls]
 Homepage = "https://github.com/klacol/clage_homeserver"
 
 [tool.setuptools.packages.find]
 include = ["clage_homeserver*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

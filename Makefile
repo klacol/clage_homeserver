@@ -7,11 +7,10 @@ init:
 	echo "Please run: python -m venv .env"
 
 test:
-	coverage run -m nose2 -v
-	coverage report --omit '.env/*,tests/*'
+	python -m pytest -q
 test-report:
-	coverage html --omit '.env/*,tests/*'
+	python -m pytest --cov=clage_homeserver --cov-report=html
 	open htmlcov/index.html
 lint:
-	flake8 clage_waterheater --count --select=E9,F63,F7,F82 --show-source --statistics
-	flake8 clage_waterheater --count --exit-zero --max-complexity=10 --max-line-length=127 --statistics
+	flake8 clage_homeserver tests --count --select=E9,F63,F7,F82 --show-source --statistics
+	flake8 clage_homeserver tests --count --exit-zero --max-complexity=10 --max-line-length=127 --statistics
