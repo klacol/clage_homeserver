@@ -1,13 +1,13 @@
 [![PyPI](https://img.shields.io/pypi/v/clage-homeserver)](https://pypi.org/project/clage-homeserver/)
 
-# clage_homeserver (WIP)
+# clage_homeserver
 Python client for accessing the Clage Waterheater via the local https-Rest-API-Endpoint of the clage Homeserver
 
 Tested with the "[Clage DSX Touch](https://www.clage.de/de/produkte/e-komfortdurchlauferhitzer/DSX-Touch)" with an integrated Homeserver.
 
 Based on the [API documentation version 1.3.4](https://github.com/klacol/clage-homerserver-api/blob/master/api-docs/CLAGE%20HomeServer%20API%20v1.3.4.pdf).
 
-# Warning: WIP - Breaking changes possible
+# Warning: Breaking changes possible
 This is the first version of the API so there are still breaking chnages possible eg. output parameter names or values.
 
 # Links
@@ -30,14 +30,14 @@ All rights of CLAGE GmbH remain unaffected.
 # Install
 
 ```
-pip install clage_homeserver
+uv add clage_homeserver
 ```
 
 # Example
 
 ```python
 from clage_homeserver import ClageHomeServer
-clageHomeServer = ClageHomeServer('192.168.0.78','Your Homeserver ID','Your Heater ID') 
+clageHomeServer = ClageHomeServer('192.168.0.78','Your Homeserver ID','Your Heater ID','Your Password') 
  
  # Request the status of the homeserver/heater
 print (clageHomeServer.requestStatus())
@@ -50,4 +50,13 @@ print (clageHomeServer.GetConsumptionTotals())
 
 # Set the temperature to 45.6 °C (setpoint)
 clageHomeServer.setTemperature(45.6)
+```
+
+# Development
+
+This project uses [uv](https://docs.astral.sh/uv/) for dependency management.
+
+```bash
+uv sync
+uv run pytest
 ```

@@ -18,10 +18,11 @@ classifiers = [
 ]
 dependencies = [
     "requests",
+    "urllib3",
 ]
 
-[project.optional-dependencies]
-test = [
+[dependency-groups]
+dev = [
     "flake8",
     "pytest>=8",
     "pytest-cov",

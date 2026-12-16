@@ -2,15 +2,15 @@
 .PHONY: activate init test test-report lint
 
 activate:
-	echo "Please run: source .env/bin/activate"
+	echo "Please run: uv sync"
 init:
-	echo "Please run: python -m venv .env"
+	echo "Please run: uv sync"
 
 test:
-	python -m pytest -q
+	uv run pytest -q
 test-report:
-	python -m pytest --cov=clage_homeserver --cov-report=html
+	uv run pytest --cov=clage_homeserver --cov-report=html
 	open htmlcov/index.html
 lint:
-	flake8 clage_homeserver tests --count --select=E9,F63,F7,F82 --show-source --statistics
-	flake8 clage_homeserver tests --count --exit-zero --max-complexity=10 --max-line-length=127 --statistics
+	uv run flake8 clage_homeserver tests --count --select=E9,F63,F7,F82 --show-source --statistics
+	uv run flake8 clage_homeserver tests --count --exit-zero --max-complexity=10 --max-line-length=127 --statistics
