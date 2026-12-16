@@ -19,6 +19,8 @@ This is the first version of the API so there are still breaking chnages possibl
 
 [Product Homepage](https://www.clage.de/de/produkte/e-komfortdurchlauferhitzer/DSX-Touch)
 
+[Sensor Documentation](https://github.com/klacol/clage_homeserver/blob/main/docs/sensors.md)
+
 All rights of CLAGE GmbH remain unaffected.
 
 # Features
