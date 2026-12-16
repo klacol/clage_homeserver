@@ -114,3 +114,19 @@ Fields that are not mapped by the library are currently ignored, including
 `resistivity` in the status response and `articleNumber`, `language`,
 `powerLimit`, `totalPowerConsumption`, `totalWaterConsumption` and
 `totalTappings` in the setup response.
+
+## Setting values
+
+The library provides setters for writable values:
+
+| Method | API field | Input |
+|---|---|---|
+| `setTemperature(temperature)` | `setpoint` | Target temperature in °C |
+| `setFlowMax(value)` | `flowMax` | `AUTO`, `ECO`, `Aus` or a number between 0 and 25 L/min |
+| `setScaldProtection(temperature)` | `scaldProtection` | Temperature limit in °C; `0` switches it off |
+| `setLoadShedding(enabled)` | `loadShedding` | `True` / `False` |
+| `setSound(enabled)` | `sound` | `True` / `False` |
+
+`setTemperature` returns the mapped status response. The other setters return
+the mapped setup response. The temperature limit read as `tLimit` in the status
+response is written as `scaldProtection` in the setup resource.

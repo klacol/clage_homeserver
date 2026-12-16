@@ -51,11 +51,10 @@ class ClageHomeServerMapper:
         heater_status_tP4 = float(heater_status.get('tP4'))/10                    # 0 Temperaturspeicher 4
         heater_status_flow = float(heater_status.get('flow'))/10                  # 0 Wasserfluss in Liter/Minute
 
-        heater_status_flowMax_float = float(heater_status.get('flowMax'))    
-        if (heater_status_flowMax_float == 0 or heater_status_flowMax_float == 253 or heater_status_flowMax_float == 254):
-            heater_status_flowMax = ClageHomeServer.FLOWMAX.get(heater_status.get('flowMax')) or 'unknown'  # Durchflussmengenbegrenzung (0=AUS, 253=ECO, 254=AUTO)
-        else: 
-            heater_status_flowMax = heater_status_flowMax_float/10                                          # 250 Maximaler Wasserfluss in Liter/Minute
+        heater_status_flowMax_float = float(heater_status.get('flowMax'))
+        heater_status_flowMax = ClageHomeServer.FLOWMAX.get(int(heater_status_flowMax_float))   # Durchflussmengenbegrenzung (0/255=AUS, 253=ECO, 254=AUTO)
+        if heater_status_flowMax is None:
+            heater_status_flowMax = heater_status_flowMax_float/10                              # 250 Maximaler Wasserfluss in Liter/Minute
               
         heater_status_valvePos = int(heater_status.get('valvePos'))                # Stellung des Motorventils: 71 = 71 % offen
         heater_status_valveFlags = int(heater_status.get('valveFlags'))            # 0
@@ -222,7 +221,8 @@ class ClageHomeServer:
     FLOWMAX = {
         0: 'Aus',
         253: 'ECO',
-        254: 'AUTO'
+        254: 'AUTO',
+        255: 'Aus'
     }
 
     ERRORTYPE = {
@@ -443,6 +443,49 @@ class ClageHomeServer:
             return ClageHomeServerMapper().mapApiStatusResponse(setRequest.json())
         except (requests.exceptions.ConnectTimeout, requests.exceptions.ConnectionError):
             return {}
+
+    def _setSetup(self, values):
+        try:
+            url = f"https://{self.ipAddress}/devices/setup/{self.heaterId}"
+            setRequest = requests.put(url=url, auth=(self.username, self.password), data=values, timeout=5, verify=False)
+            return ClageHomeServerMapper().mapApiSetupResponse(setRequest.json())
+        except (requests.exceptions.ConnectTimeout, requests.exceptions.ConnectionError):
+            return {}
+
+    def setFlowMax(self, flowMax):
+        """Set the flow limit in L/min or to AUTO, ECO or Aus."""
+        modes = {'aus': '255', 'off': '255', 'eco': '253', 'auto': '254'}
+        apiValue = None
+        if isinstance(flowMax, str):
+            mode = flowMax.strip().lower()
+            if mode in modes:
+                apiValue = modes[mode]
+            else:
+                try:
+                    flowMax = float(mode.replace(',', '.'))
+                except ValueError as error:
+                    raise ValueError("flowMax must be between 0 and 25 L/min or one of AUTO, ECO, Aus") from error
+        if apiValue is None:
+            value = float(flowMax)
+            if not 0 <= value <= 25:
+                raise ValueError("flowMax must be between 0 and 25 L/min or one of AUTO, ECO, Aus")
+            apiValue = str(int(round(value*10)))
+        return self._setSetup({'flowMax': apiValue})
+
+    def setScaldProtection(self, temperature):
+        """Set the scald protection temperature in °C; 0 switches it off."""
+        value = float(temperature)
+        if not 0 <= value <= 60:
+            raise ValueError("temperature must be between 0 and 60 °C")
+        return self._setSetup({'scaldProtection': str(int(round(value*10)))})
+
+    def setLoadShedding(self, enabled):
+        """Enable or disable load shedding."""
+        return self._setSetup({'loadShedding': '1' if enabled else '0'})
+
+    def setSound(self, enabled):
+        """Enable or disable the audible signal."""
+        return self._setSetup({'sound': '1' if enabled else '0'})
 
     def requestStatus(self):
         response = {}
