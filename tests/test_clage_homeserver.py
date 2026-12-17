@@ -70,6 +70,9 @@ SAMPLE_API_SETUP_RESPONSE = {
                 "timerPowerOn": 2888280,
                 "timerLifetime": 177081780,
                 "timerStandby": 283020,
+                "totalPowerConsumption": 323762,
+                "totalWaterConsumption": 23329,
+                "totalTappings": 14450,
             },
         }
     ],
@@ -436,3 +439,85 @@ class TestClageHomeserver(TestCase):
         self.assertEqual({}, self.homeserver.setScaldProtection(55))
         self.assertEqual({}, self.homeserver.setLoadShedding(True))
         self.assertEqual({}, self.homeserver.setSound(True))
+
+    def test_write_credentials_must_be_specified_together(self):
+        with self.assertRaises(ValueError):
+            ClageHomeServer(
+                "192.168.0.78",
+                "F8F005DB0CD7",
+                "2049DB0CD7",
+                "",
+                writeUsername="appadmin",
+            )
+        with self.assertRaises(ValueError):
+            ClageHomeServer(
+                "192.168.0.78",
+                "F8F005DB0CD7",
+                "2049DB0CD7",
+                "",
+                writePassword="admin",
+            )
+
+    @mock.patch("requests.put")
+    def test_write_falls_back_to_admin_credentials(self, mock_put):
+        mock_put.side_effect = [
+            MockResponse(None, status_code=403),
+            MockResponse(deepcopy(SAMPLE_API_SETUP_RESPONSE)),
+        ]
+        homeserver = ClageHomeServer(
+            "192.168.0.78",
+            "F8F005DB0CD7",
+            "2049DB0CD7",
+            "",
+            writeUsername="appadmin",
+            writePassword="adminpass",
+        )
+
+        result = homeserver.setSound(False)
+
+        self.assertEqual(result["heater_setup_sound"], 1)
+        self.assertEqual(mock_put.call_count, 2)
+        self.assertEqual(mock_put.call_args_list[0].kwargs["auth"], ("appuser", "smart"))
+        self.assertEqual(
+            mock_put.call_args_list[1].kwargs["auth"], ("appadmin", "adminpass")
+        )
+
+        mock_put.reset_mock()
+        mock_put.side_effect = [
+            MockResponse(deepcopy(SAMPLE_API_SETUP_RESPONSE)),
+        ]
+        homeserver.setSound(True)
+        mock_put.assert_called_once_with(
+            url=SETUP_URL,
+            auth=("appadmin", "adminpass"),
+            data={"sound": "1"},
+            timeout=5,
+            verify=False,
+        )
+
+    @mock.patch("requests.put", side_effect=mocked_request_put)
+    def test_write_uses_appuser_first_with_admin_credentials(self, mock_put):
+        homeserver = ClageHomeServer(
+            "192.168.0.78",
+            "F8F005DB0CD7",
+            "2049DB0CD7",
+            "",
+            writeUsername="appadmin",
+            writePassword="adminpass",
+        )
+        homeserver.setSound(False)
+        mock_put.assert_called_once_with(
+            url=SETUP_URL,
+            auth=("appuser", "smart"),
+            data={"sound": "0"},
+            timeout=5,
+            verify=False,
+        )
+
+    @mock.patch("requests.put")
+    def test_write_raises_without_admin_credentials_on_forbidden(self, mock_put):
+        mock_put.return_value = MockResponse(None, status_code=403)
+        with self.assertRaises(requests.exceptions.HTTPError) as context:
+            self.homeserver.setSound(False)
+        self.assertEqual(context.exception.response.status_code, 403)
+        mock_put.assert_called_once()

@@ -84,6 +84,18 @@ calculated from `power` and the power factor derived from `powerMax`.
 | `timerPowerOn` | `heater_setup_timerPowerOn` | Heating duration | `value / 60` in minutes |
 | `timerLifetime` | `heater_setup_timerLifetime` | Lifetime operating hours | `value / 3600` in hours |
 | `timerStandby` | `heater_setup_timerStandby` | Operating hours since the last power failure | `value / 3600` in hours |
+| `totalPowerConsumption` | `heater_setup_totalPowerConsumption` | Device lifetime energy counter | `value / 1000` in kWh |
+| `totalWaterConsumption` | `heater_setup_totalWaterConsumption` | Device lifetime water counter | Litres |
+| `totalTappings` | `heater_setup_totalTappings` | Device lifetime tapping counter | Count |
+
+### Firmware note on device lifetime counters
+
+The device lifetime counters can be unreliable on older firmware. With DSX
+Touch firmware 1.0.6, `totalTappings` alternated between `timerPowerOn`
+(seconds) and several other changing values, and `totalWaterConsumption`
+remained at 64000 litres although new tap logs were recorded. With firmware
+2.1.15, both fields matched the recorded consumption totals. The library
+returns the device-reported values without firmware-specific filtering.
 
 ## Consumption
 
@@ -111,8 +123,7 @@ The `mapApiLogsResponse` method maps a single tap log:
 
 Fields that are not mapped by the library are currently ignored, including
 `resistivity` in the status response and `articleNumber`, `language`,
-`powerLimit`, `totalPowerConsumption`, `totalWaterConsumption` and
-`totalTappings` in the setup response.
+`powerLimit` in the setup response.
 
 ## Setting values
 
@@ -129,3 +140,25 @@ The library provides setters for writable values:
 `setTemperature` returns the mapped status response. The other setters return
 the mapped setup response. The temperature limit read as `tLimit` in the status
 response is written as `scaldProtection` in the setup resource.
+
+## Write credentials
+
+Read operations use the normal `appuser` account. Some firmware versions reject
+write operations with this account and require an installation account such as
+`appadmin`. Pass `writeUsername` and `writePassword` to the `ClageHomeServer`
+constructor to enable this fallback:
+
+```python
+client = ClageHomeServer(
+    "192.168.0.78",
+    "homeserver-id",
+    "heater-id",
+    "password",
+    writeUsername="appadmin",
+    writePassword="admin-password",
+)
+```
+
+Writes first use the normal account, retry with the write account on HTTP 403,
+and use the write account for subsequent writes after a successful fallback.
+Reads always continue to use the normal account.

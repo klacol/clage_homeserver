@@ -2,6 +2,8 @@
 
 # API-documentation: https://app.swaggerhub.com/apis/klacol/ClageHomeServer/1.0.0
 
+import logging
+
 import requests
 import datetime
 from json import JSONDecodeError
@@ -11,6 +13,8 @@ import urllib3
 NUMBER_OF_CONNECTED_HEATERS = 1       # I have only one heater, so i start with this scenario
 DEFAULTUSER = 'appuser'
 DEFAULTPASSWORD = 'smart'
+
+_LOGGER = logging.getLogger(__name__)
 
 class ClageHomeServerMapper:
 
@@ -139,8 +143,18 @@ class ClageHomeServerMapper:
         heater_setup_timerPowerOn = float(heater_setup.get('timerPowerOn'))/60                    # uint32_t, s=>min, 300,	Heizdauer
         heater_setup_timerLifetime = round(float(heater_setup.get('timerLifetime'))/60/60,0)      # uint32_t,	s=>h,	172800,	Gesamtbetriebsdauer
         heater_setup_timerStandby = round(float(heater_setup.get('timerStandby'))/60/60,1)        # uint32_t,	s=>h, 2400, Betriebsdauer seit dem letzten Stromausfall
-        #heater_setup_totalPowerConsumption = round(float(heater_setup.get('totalPowerConsumption')),1)     # uint16_t,	kWh, 0, Gesamtenergie
-        #heater_setup_totalWaterConsumption = round(float(heater_setup.get('totalWaterConsumption')),0)     # uint16_t,	Liter, 0, Gesamtwassermenge
+        total_power = heater_setup.get('totalPowerConsumption')
+        heater_setup_totalPowerConsumption = (
+            round(float(total_power) / 1000, 2) if total_power is not None else None
+        )                                                                                           # uint32_t, Wh => kWh, Gesamtenergie
+        total_water = heater_setup.get('totalWaterConsumption')
+        heater_setup_totalWaterConsumption = (
+            round(float(total_water), 1) if total_water is not None else None
+        )                                                                                           # uint16_t, Liter, Gesamtwassermenge
+        total_tappings = heater_setup.get('totalTappings')
+        heater_setup_totalTappings = (
+            int(total_tappings) if total_tappings is not None else None
+        )                                                                                           # Anzahl der Zapfvorgänge
 
         return ({
             'heater_setup_swVersion': heater_setup_swVersion, 
@@ -157,6 +171,9 @@ class ClageHomeServerMapper:
             'heater_setup_timerPowerOn': heater_setup_timerPowerOn,
             'heater_setup_timerLifetime': heater_setup_timerLifetime,
             'heater_setup_timerStandby': heater_setup_timerStandby,
+            'heater_setup_totalPowerConsumption': heater_setup_totalPowerConsumption,
+            'heater_setup_totalWaterConsumption': heater_setup_totalWaterConsumption,
+            'heater_setup_totalTappings': heater_setup_totalTappings,
         })
 
     def mapApiLogsResponse(self, logs):
@@ -196,7 +213,15 @@ class ClageHomeServer:
     username = ""
     password = ""
 
-    def __init__(self, ipAddress, homeserverId, heaterId, password):
+    def __init__(
+        self,
+        ipAddress,
+        homeserverId,
+        heaterId,
+        password,
+        writeUsername=None,
+        writePassword=None,
+    ):
         self.username = DEFAULTUSER
         if (ipAddress is None or ipAddress == ''):
             raise ValueError("ipAddress must be specified")
@@ -209,7 +234,59 @@ class ClageHomeServer:
         self.heaterId = heaterId
         if (password is None or password == ''):                                                                                                                                                    
             password = DEFAULTPASSWORD                                                                                                                                                              
-        self.password = password 
+        self.password = password
+
+        if bool(writeUsername) != bool(writePassword):
+            raise ValueError("writeUsername and writePassword must be specified together")
+        self.writeUsername = writeUsername or None
+        self.writePassword = writePassword or None
+        self._write_requires_admin = False
+
+    @staticmethod
+    def _response_json(response):
+        """Return the JSON body, but check the HTTP status first."""
+        if response.status_code >= 400:
+            raise requests.exceptions.HTTPError(
+                f"HTTP error {response.status_code}",
+                response=response,
+            )
+        return response.json()
+
+    def _send_write(self, url, data):
+        """Send a write request and fall back to the admin account on HTTP 403."""
+        credentials = (self.username, self.password)
+        if self._write_requires_admin and self.writeUsername:
+            credentials = (self.writeUsername, self.writePassword)
+
+        response = requests.put(
+            url=url,
+            auth=credentials,
+            data=data,
+            timeout=5,
+            verify=False,
+        )
+
+        if (
+            response.status_code == 403
+            and self.writeUsername
+            and not self._write_requires_admin
+        ):
+            _LOGGER.info(
+                "Write access denied for user '%s'; retrying with '%s'",
+                self.username,
+                self.writeUsername,
+            )
+            response = requests.put(
+                url=url,
+                auth=(self.writeUsername, self.writePassword),
+                data=data,
+                timeout=5,
+                verify=False,
+            )
+            if response.status_code < 400:
+                self._write_requires_admin = True
+
+        return response
     
     VERSION = {
         '1.4': '1.4'
@@ -318,9 +395,9 @@ class ClageHomeServer:
 
             url = "https://"+self.ipAddress+"/devices/status/"+self.heaterId
             statusRequest = requests.get(url, auth=(self.username, self.password), timeout=5, verify=False)
-            status = statusRequest.json()
+            status = self._response_json(statusRequest)
             return status
-        except (requests.exceptions.ConnectTimeout, requests.exceptions.ConnectionError):
+        except (requests.exceptions.RequestException, ValueError):
             return {}
 
     def __querySetupApi(self):
@@ -346,9 +423,9 @@ class ClageHomeServer:
 
             url = "https://"+self.ipAddress+"/devices/setup/"+self.heaterId
             setupRequest = requests.get(url, auth=(self.username, self.password), timeout=5, verify=False)
-            setup = setupRequest.json()
+            setup = self._response_json(setupRequest)
             return setup
-        except (requests.exceptions.ConnectTimeout, requests.exceptions.ConnectionError):
+        except (requests.exceptions.RequestException, ValueError):
             return {}
 
     def requestStatusRaw(self):
@@ -362,8 +439,8 @@ class ClageHomeServer:
             urllib3.disable_warnings()
             url = "https://"+self.ipAddress+"/devices"
             devicesRequest = requests.get(url, auth=(self.username, self.password), timeout=5, verify=False)
-            return devicesRequest.json()
-        except (requests.exceptions.ConnectTimeout, requests.exceptions.ConnectionError):
+            return self._response_json(devicesRequest)
+        except (requests.exceptions.RequestException, ValueError):
             return {}
 
     def GetConsumptionTotals(self):
@@ -372,7 +449,7 @@ class ClageHomeServer:
         try:
             url = "https://"+self.ipAddress+"/devices/logs?showTotal=true"
             totalsRequest = requests.get(url, auth=(self.username, self.password), timeout=5, verify=False)
-            totals = totalsRequest.json()
+            totals = self._response_json(totalsRequest)
 
             devices = totals.get('devices')
             if not devices:
@@ -389,7 +466,7 @@ class ClageHomeServer:
             try:
                 logsUrl = "https://"+self.ipAddress+"/devices/logs/"+self.heaterId
                 logsRequest = requests.get(logsUrl, auth=(self.username, self.password), timeout=5, verify=False)
-                logs = logsRequest.json()
+                logs = self._response_json(logsRequest)
                 log_devices = logs.get('devices')
                 if log_devices:
                     log_heater = log_devices[NUMBER_OF_CONNECTED_HEATERS-1]
@@ -403,7 +480,7 @@ class ClageHomeServer:
             'consumption_energy': consumption_energy,                        # Total energy in kWh
             'consumption_water': consumption_water                           # Total water volume in liters
             })
-        except (requests.exceptions.ConnectTimeout, requests.exceptions.ConnectionError):
+        except (requests.exceptions.RequestException, ValueError):
             return {}
 
     def GetConsumptionFromLog(self):
@@ -412,7 +489,7 @@ class ClageHomeServer:
         try:
             url = "https://"+self.ipAddress+"/devices/logs/"+self.heaterId
             logsRequest = requests.get(url, auth=(self.username, self.password), timeout=5, verify=False)
-            logs = logsRequest.json()
+            logs = self._response_json(logsRequest)
 
             devices = logs.get('devices')
             if not devices:
@@ -444,7 +521,7 @@ class ClageHomeServer:
             'consumption_energy': round(consumption_energy,2),               # Total energy in kWh
             'consumption_water': round(consumption_water,1),                 # Total water volume in liters
             })
-        except (requests.exceptions.ConnectTimeout, requests.exceptions.ConnectionError):
+        except (requests.exceptions.RequestException, ValueError):
             return {}
 
     def setTemperature(self, temperature):
@@ -452,16 +529,16 @@ class ClageHomeServer:
             tempApiValue = str(int(temperature*10))
             url = f"https://{self.ipAddress}/devices/setpoint/{self.heaterId}"
             body = {'data': tempApiValue, 'cid': '1'}
-            setRequest = requests.put(url=url, auth=(self.username, self.password), data=body, timeout=5, verify=False)
-            return ClageHomeServerMapper().mapApiStatusResponse(setRequest.json())
+            setRequest = self._send_write(url, body)
+            return ClageHomeServerMapper().mapApiStatusResponse(self._response_json(setRequest))
         except (requests.exceptions.ConnectTimeout, requests.exceptions.ConnectionError):
             return {}
 
     def _setSetup(self, values):
         try:
             url = f"https://{self.ipAddress}/devices/setup/{self.heaterId}"
-            setRequest = requests.put(url=url, auth=(self.username, self.password), data=values, timeout=5, verify=False)
-            return ClageHomeServerMapper().mapApiSetupResponse(setRequest.json())
+            setRequest = self._send_write(url, values)
+            return ClageHomeServerMapper().mapApiSetupResponse(self._response_json(setRequest))
         except (requests.exceptions.ConnectTimeout, requests.exceptions.ConnectionError):
             return {}
 
@@ -521,4 +598,3 @@ class ClageHomeServer:
         except JSONDecodeError:
             pass
         return response
-

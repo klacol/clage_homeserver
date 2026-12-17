@@ -54,6 +54,11 @@ print (clageHomeServer.GetConsumptionTotals())
 clageHomeServer.setTemperature(45.6)
 ```
 
+If your device requires an installation account for write operations, pass
+`writeUsername` and `writePassword` as additional constructor arguments.
+Read operations continue to use the default `appuser` account. Writes first use
+`appuser` and automatically fall back to the installation account on HTTP 403.
+
 # Development
 
 This project uses [uv](https://docs.astral.sh/uv/) for dependency management.

@@ -67,6 +67,9 @@ SAMPLE_API_SETUP_RESPONSE = {
                 "timerPowerOn": 2888280,
                 "timerLifetime": 177081780,
                 "timerStandby": 283020,
+                "totalPowerConsumption": 323762,
+                "totalWaterConsumption": 23329,
+                "totalTappings": 14450,
             },
         }
     ],
@@ -248,12 +251,25 @@ class TestClageHomeServerMapper(TestCase):
         self.assertEqual(result["heater_setup_timerPowerOn"], 48138.0)
         self.assertEqual(result["heater_setup_timerLifetime"], 49189.0)
         self.assertEqual(result["heater_setup_timerStandby"], 78.6)
+        self.assertEqual(result["heater_setup_totalPowerConsumption"], 323.76)
+        self.assertEqual(result["heater_setup_totalWaterConsumption"], 23329.0)
+        self.assertEqual(result["heater_setup_totalTappings"], 14450)
 
     def test_map_setup_flow_max_numeric(self):
         response = deepcopy(SAMPLE_API_SETUP_RESPONSE)
         response["devices"][0]["setup"]["flowMax"] = 250
         result = self.mapper.mapApiSetupResponse(response)
         self.assertEqual(result["heater_setup_flowMax"], 25.0)
+
+    def test_map_setup_missing_total_counters(self):
+        response = deepcopy(SAMPLE_API_SETUP_RESPONSE)
+        del response["devices"][0]["setup"]["totalPowerConsumption"]
+        del response["devices"][0]["setup"]["totalWaterConsumption"]
+        del response["devices"][0]["setup"]["totalTappings"]
+        result = self.mapper.mapApiSetupResponse(response)
+        self.assertIsNone(result["heater_setup_totalPowerConsumption"])
+        self.assertIsNone(result["heater_setup_totalWaterConsumption"])
+        self.assertIsNone(result["heater_setup_totalTappings"])
 
     def test_map_setup_missing_setup(self):
         response = deepcopy(SAMPLE_API_SETUP_RESPONSE)
